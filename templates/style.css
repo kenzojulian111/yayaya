@@ -1,0 +1,163 @@
+.bento-card {
+    @apply rounded-2xl p-5 shadow-bento border transition-transform 
+           hover:scale-[1.01] bg-white/70 dark:bg-ink-800/70 backdrop-blur;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full 
+           text-xs font-medium border;
+  }
+  .muted {
+    @apply text-black/60 dark:text-white/60;
+  }
+  
+ /* Floating button */
+ #chat-toggle {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    width: 55px;
+    height: 55px;
+    background: #facc15;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 6px 15px rgba(0,0,0,0.25);
+    font-size: 22px;
+    z-index: 9999;
+    transition: all 0.3s ease;
+  }
+  #chat-toggle:hover {
+    transform: scale(1.05);
+  }
+  
+  /* Chat box */
+  #chat-box {
+    position: fixed;
+    bottom: 90px;
+    left: 20px;
+    width: 340px;
+    height: 420px;
+    background: #1e293b; /* lebih clean navy */
+    border-radius: 20px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 9999;
+  }
+  #chat-box.hidden { display: none; }
+  
+  .chat-header {
+    background: #0f172a;
+    color: #facc15;
+    padding: 12px;
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+    font-size: 15px;
+  }
+  
+  #chat-messages {
+    flex: 1;
+    padding: 12px;
+    overflow-y: auto;
+    color: white;
+    font-size: 14px;
+  }
+  #chat-messages div {
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    max-width: 75%;
+  }
+  .user-msg {
+    background: #facc15;
+    color: #111;
+    align-self: flex-end;
+  }
+  .bot-msg {
+    background: #334155;
+    color: #facc15;
+    align-self: flex-start;
+  }
+  
+  .chat-input {
+    display: flex;
+    border-top: 1px solid #333;
+  }
+  .chat-input input {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    outline: none;
+    background: #0f172a;
+    color: white;
+  }
+  .chat-input button {
+    background: #facc15;
+    border: none;
+    padding: 12px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  .typing {
+  display: flex;
+  align-items: center;
+  font-style: italic;
+  color: #9ca3af;
+  margin: 5px 0;
+}
+
+.typing span {
+  width: 6px;
+  height: 6px;
+  background: #9ca3af;
+  border-radius: 50%;
+  display: inline-block;
+  margin: 0 2px;
+  animation: blink 1.4s infinite both;
+}
+
+.typing span:nth-child(1) {
+  animation-delay: 0s;
+}
+.typing span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.typing span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes blink {
+  0% {
+    opacity: .2;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: .2;
+  }
+}
+/* Fade in & fade out */
+.fade-in {
+  opacity: 0;
+  animation: fadeIn 0.3s forwards;
+}
+
+.fade-out {
+  opacity: 1;
+  animation: fadeOut 0.3s forwards;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-5px); }
+}

@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Elara • Bento Dashboard (Optimized)</title>
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            jp: ["'Noto Sans JP'", 'ui-sans-serif', 'system-ui']
+          },
+          colors: {
+            gold: {400:'#FFD700',500:'#E6C200',600:'#C9A400'},
+            jred: {400:'#ef4444',500:'#dc2626',600:'#b91c1c'},
+            ink: {900:'#0a0a0a',800:'#121212',700:'#1f1f1f'},
+            sakura: {400:'#fb7185',500:'#f43f5e'},
+            matcha: {400:'#34d399',500:'#10b981'}
+          },
+          boxShadow: { bento: '0 10px 30px -10px rgba(0,0,0,0.35)' },
+          keyframes: {
+            floaty: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-4px)' } },
+            fadeInUp: { '0%': { opacity: 0, transform: 'translateY(8px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
+          },
+          animation: {
+            floaty: 'floaty 3s ease-in-out infinite',
+            fadeInUp: 'fadeInUp .5s ease both'
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Google Font Japanese -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600;800&display=swap" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Socket.IO (optional realtime) -->
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    .bento-card { @apply rounded-2xl p-5 shadow-bento border transition-transform hover:scale-[1.01] bg-white/70 dark:bg-ink-800/70 backdrop-blur; }
+    .chip { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border; }
+    .muted { @apply text-black/60 dark:text-white/60; }
+  </style>
+</head>
+<body class="font-jp bg-white text-black dark:bg-ink-900 dark:text-gold-400 selection:bg-jred-500/40">
+  <!-- Header -->
+  <header class="sticky top-0 z-50 backdrop-blur-xl bg-white/70 border-b border-black/10 dark:bg-ink-900/70 dark:border-white/5">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-jred-500/20 border border-jred-500/40 grid place-items-center dark:bg-gold-500/20 dark:border-gold-500/40 animate-floaty">
+          <span class="text-jred-500 dark:text-gold-400 text-lg">エ</span>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-wide">Elara — Smart Assistant</h1>
+          <p class="text-xs muted">Bento Japanese UI • Flask + SocketIO</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="statusDot" class="inline-flex items-center gap-2 text-xs muted">
+          <span class="relative flex h-2.5 w-2.5">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-jred-400 dark:bg-gold-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-jred-500 dark:bg-gold-500"></span>
+          </span>
+          Online
+        </span>
+        <button id="btnTheme" class="chip bg-jred-500/20 border-jred-500/40 text-jred-600 hover:bg-jred-500/30 dark:bg-gold-500/20 dark:border-gold-500/40 dark:text-gold-400 dark:hover:bg-gold-500/30">切替 Theme</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="max-w-7xl mx-auto px-4 py-8 grid gap-6 md:grid-cols-12">
+
+    <!-- Bento: Status Cards -->
+    <section class="md:col-span-8 grid gap-6 sm:grid-cols-2">
+      <!-- AC Card -->
+      <div class="bento-card animate-fadeInUp">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="chip">空調 • AC</span>
+          </div>
+          <div class="flex items-center gap-2 text-sm">
+            <span id="acStateText" class="muted">OFF</span>
+            <button id="acToggle" class="px-3 py-1 rounded-lg bg-matcha-500/20 border border-matcha-500/40 hover:bg-matcha-500/30">Toggle</button>
+          </div>
+        </div>
+        <div class="flex items-end gap-6">
+          <div>
+            <div class="text-4xl font-extrabold leading-none"><span id="acTemp">24</span>°C</div>
+            <p class="muted text-sm">Target temperature</p>
+          </div>
+          <input id="acSlider" type="range" min="16" max="30" value="24" class="w-full accent-sakura-400"/>
+        </div>
+      </div>
+
+      <!-- Lampu Card -->
+      <div class="bento-card animate-fadeInUp [animation-delay:.06s]">
+        <div class="flex items-center justify-between mb-3">
+          <span class="chip">照明 • Lampu</span>
+          <button id="lampToggle" class="px-3 py-1 rounded-lg bg-sakura-500/20 border border-sakura-500/40 hover:bg-sakura-500/30">Toggle</button>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="w-10 h-10 rounded-full bg-yellow-300/20 border border-yellow-300/40 transition-colors" id="lampBulb"></div>
+          <p id="lampStateText" class="muted">OFF</p>
+        </div>
+      </div>
+
+      <!-- CCTV Card (Realtime) -->
+      <div class="bento-card sm:col-span-2 animate-fadeInUp [animation-delay:.12s]">
+        <div class="flex items-center justify-between mb-3">
+          <span class="chip">監視 • CCTV (Realtime)</span>
+          <div class="flex gap-2">
+            <button id="cctvToggle" class="px-3 py-1 rounded-lg bg-white/10 border border-white/10 hover:bg-white/20">Toggle</button>
+            <button id="btnShot" class="px-3 py-1 rounded-lg bg-white/10 border border-white/10 hover:bg-white/20">Snapshot</button>
+          </div>
+        </div>
+        <div class="aspect-video rounded-xl overflow-hidden border border-white/10 bg-ink-700 grid place-items-center relative">
+          <!-- Use MJPEG if available, fallback to periodic JPG refresh -->
+          <img id="cctvStream" src="" alt="CCTV" class="w-full h-full object-cover hidden" />
+          <canvas id="cctvCanvas" class="w-full h-full hidden"></canvas>
+          <div id="cctvPlaceholder" class="muted text-sm">Stream tidak aktif</div>
+          <div id="cctvBadge" class="absolute top-2 right-2 text-[10px] px-2 py-0.5 rounded-full bg-black/50 text-white hidden">LIVE</div>
+        </div>
+        <div id="remoteDesktopCard" class="bento-card sm:col-span-2 animate-fadeInUp [animation-delay:.18s]">
+          <div class="flex items-center justify-between mb-3">
+            <span class="chip">遠隔 • Remote Desktop</span>
+            <div class="flex gap-2">
+              <button id="remoteDesktopToggle" class="px-3 py-1 rounded-lg bg-white/10 border border-white/10 hover:bg-white/20">Toggle Stream</button>
+            </div>
+          </div>
+          <div class="aspect-video rounded-xl overflow-hidden border border-white/10 bg-ink-700 grid place-items-center relative">
+            <img id="remoteDesktopStream" alt="Remote Desktop" class="w-full h-full object-cover hidden" />
+            <div id="remoteDesktopPlaceholder" class="muted text-sm">Stream tidak aktif</div>
+            <div id="remoteDesktopBadge" class="absolute top-2 right-2 text-[10px] px-2 py-0.5 rounded-full bg-blue-500/50 text-white hidden">LIVE</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bento: Power & Actions -->
+    <section class="md:col-span-4 grid gap-6">
+      <div class="bento-card animate-fadeInUp [animation-delay:.18s]">
+        <div class="flex items-center justify-between mb-3">
+          <span class="chip">電力 • Listrik</span>
+          <span class="text-sm muted" id="tarifInfo">Rp 1.700/kWh</span>
+        </div>
+        <div class="flex items-end justify-between">
+          <div>
+            <div class="text-3xl font-extrabold leading-none"><span id="kwhToday">0.82</span> kWh</div>
+            <p class="muted text-sm">Hari ini</p>
+          </div>
+          <div class="text-right">
+            <p class="muted text-sm">Perkiraan biaya</p>
+            <div class="text-2xl font-extrabold">Rp <span id="rupiahToday">1.394</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bento-card animate-fadeInUp [animation-delay:.24s]">
+        <span class="chip mb-3">操作 • Quick Actions</span>
+        <div class="grid grid-cols-2 gap-3">
+          <button data-cmd="buka youtube" class="px-3 py-2 rounded-xl bg-white/10 border border-white/10 hover:bg-white/20">Buka YouTube</button>
+          <button data-cmd="buka browser" class="px-3 py-2 rounded-xl bg-white/10 border border-white/10 hover:bg-white/20">Buka Browser</button>
+          <button data-cmd="nyalakan ac" class="px-3 py-2 rounded-xl bg-white/10 border border-white/10 hover:bg-white/20">Nyalakan AC</button>
+          <button data-cmd="matikan lampu kamar" class="px-3 py-2 rounded-xl bg-white/10 border border-white/10 hover:bg-white/20">Matikan Lampu</button>
+        </div>
+      </div>
+    </section>
+
+    <div style="display:flex; gap:20px; justify-content:center;">
+  <div id="gaugeVolt" style="width:200px; height:160px;"></div>
+  <div id="gaugeAmpere" style="width:200px; height:160px;"></div>
+  <div id="gaugeWatt" style="width:200px; height:160px;"></div>
+</div>
+    <!-- Bento: Chart & Logs -->
+    <section class="md:col-span-8 grid gap-6">
+      <div class="bento-card animate-fadeInUp">
+        <div class="flex items-center justify-between mb-3">
+          <span class="chip">統計 • Penggunaan Listrik Harian (Bulan ini)</span>
+          <div class="text-xs muted" id="lastUpdate">—</div>
+        </div>
+        <canvas id="powerChart" height="120"></canvas>
+      </div>
+
+      <div class="bento-card animate-fadeInUp [animation-delay:.06s]">
+        <div class="flex items-center justify-between mb-3">
+          <span class="chip">記録 • Log Aktivitas</span>
+          <button id="btnClearLog" class="px-3 py-1 rounded-lg bg-white/10 border border-white/10 hover:bg-white/20">Clear</button>
+        </div>
+        <ul id="logList" class="space-y-2 max-h-64 overflow-auto pr-2"></ul>
+      </div>
+    </section>
+
+    <section class="md:col-span-4 bento-card animate-fadeInUp [animation-delay:.12s]">
+      <div class="flex items-center justify-between mb-3">
+        <span class="chip">電報 • Telegram Bot</span>
+        <form id="tgForm" class="flex items-center gap-2">
+          <input id="tgInput" class="w-40 px-3 py-2 rounded-lg bg-ink-700 border border-white/10 focus:outline-none focus:ring-2 focus:ring-sakura-400/40" placeholder="/ai gpt nyalakan ac"/>
+          <button class="px-3 py-2 rounded-lg bg-sakura-500/20 border border-sakura-500/40 hover:bg-sakura-500/30">Kirim</button>
+        </form>
+      </div>
+      <div id="tgWindow" class="h-72 overflow-auto space-y-2 pr-2"></div>
+    </section>
+  </main>
+<!-- Floating Chat -->
+<div id="chat-container">
+  <div id="chat-toggle">💬</div>
+  <div id="chat-box" class="hidden">
+    <div class="chat-header">
+      <span>Chat dengan Elara 🤖</span>
+      <button id="chat-close">✖</button>
+    </div>
+    <div id="chat-messages"></div>
+    <div class="chat-input">
+      <input type="text" id="chat-text" placeholder="Ketik pesan...">
+      <button id="chat-send">Kirim</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Floating button */
+  #chat-toggle {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    width: 55px;
+    height: 55px;
+    background: #facc15;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 6px 15px rgba(0,0,0,0.25);
+    font-size: 22px;
+    z-index: 9999;
+    transition: all 0.3s ease;
+  }
+  #chat-toggle:hover {
+    transform: scale(1.05);
+  }
+  
+  /* Chat box */
+  #chat-box {
+    position: fixed;
+    bottom: 90px;
+    left: 20px;
+    width: 340px;
+    height: 420px;
+    background: #1e293b; /* lebih clean navy */
+    border-radius: 20px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 9999;
+  }
+  #chat-box.hidden { display: none; }
+  
+  .chat-header {
+    background: #0f172a;
+    color: #facc15;
+    padding: 12px;
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+    font-size: 15px;
+  }
+  
+  #chat-messages {
+    flex: 1;
+    padding: 12px;
+    overflow-y: auto;
+    color: white;
+    font-size: 14px;
+  }
+  #chat-messages div {
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    max-width: 75%;
+  }
+  .user-msg {
+    background: #facc15;
+    color: #111;
+    align-self: flex-end;
+  }
+  .bot-msg {
+    background: #334155;
+    color: #facc15;
+    align-self: flex-start;
+  }
+  
+  .chat-input {
+    display: flex;
+    border-top: 1px solid #333;
+  }
+  .chat-input input {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    outline: none;
+    background: #0f172a;
+    color: white;
+  }
+  .chat-input button {
+    background: #facc15;
+    border: none;
+    padding: 12px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+.typing {
+  display: flex;
+  align-items: center;
+  font-style: italic;
+  color: #9ca3af;
+  margin: 5px 0;
+}
+
+.typing span {
+  width: 6px;
+  height: 6px;
+  background: #9ca3af;
+  border-radius: 50%;
+  display: inline-block;
+  margin: 0 2px;
+  animation: blink 1.4s infinite both;
+}
+
+.typing span:nth-child(1) {
+  animation-delay: 0s;
+}
+.typing span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.typing span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes blink {
+  0% {
+    opacity: .2;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: .2;
+  }
+}
+  </style>
+  
+  <script>
+  const chatToggle = document.getElementById("chat-toggle");
+  const chatBox = document.getElementById("chat-box");
+  const chatClose = document.getElementById("chat-close");
+  const chatSend = document.getElementById("chat-send");
+  const chatText = document.getElementById("chat-text");
+  const chatMessages = document.getElementById("chat-messages");
+  
+  // Toggle open
+  chatToggle.addEventListener("click", () => {
+    chatBox.classList.toggle("hidden");
+  });
+  
+  // Close button
+  chatClose.addEventListener("click", () => {
+    chatBox.classList.add("hidden");
+  });
+  
+  // Send message to backend
+  chatSend.addEventListener("click", async () => {
+    const msg = chatText.value.trim();
+    if (!msg) return;
+  
+    // tampilkan pesan user
+    const userMsg = document.createElement("div");
+    userMsg.className = "user-msg";
+    userMsg.textContent = msg;
+    chatMessages.appendChild(userMsg);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  
+    chatText.value = "";
+  
+    try {
+      // panggil backend route lu, misal "/chat"
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg })
+      });
+      const data = await res.json();
+  
+      // tampilkan balasan bot
+      const botMsg = document.createElement("div");
+      botMsg.className = "bot-msg";
+      botMsg.textContent = data.reply || "(no reply)";
+      chatMessages.appendChild(botMsg);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    } catch (err) {
+      console.error("Error:", err);
+    }
+  });
+    // ===== LOGIKA BARU UNTUK REMOTE DESKTOP =====
+    const remoteDesktopToggle = $('#remoteDesktopToggle');
+    const remoteDesktopImg = $('#remoteDesktopStream');
+    const remoteDesktopPlaceholder = $('#remoteDesktopPlaceholder');
+    const remoteDesktopBadge = $('#remoteDesktopBadge');
+
+    let remoteDesktopSocket = null; // Variabel koneksi WebSocket khusus untuk remote desktop
+
+    function startRemoteDesktopStream() {
+        if (remoteDesktopSocket) return;
+
+        const wsUrl = `ws://${window.location.hostname}:8765`;
+        log(`Menghubungkan ke remote desktop di ${wsUrl}`);
+        
+        remoteDesktopSocket = new WebSocket(wsUrl);
+
+        remoteDesktopSocket.onopen = () => {
+            log('✅ Koneksi Remote Desktop berhasil.');
+            remoteDesktopPlaceholder.classList.add('hidden');
+            remoteDesktopImg.classList.remove('hidden');
+            remoteDesktopBadge.classList.remove('hidden');
+        };
+
+        remoteDesktopSocket.onmessage = (event) => {
+            // event.data berisi string base64 dari gambar desktop
+            remoteDesktopImg.src = 'data:image/jpeg;base64,' + event.data;
+        };
+
+        remoteDesktopSocket.onclose = () => {
+            log('❌ Koneksi Remote Desktop ditutup.');
+            remoteDesktopPlaceholder.classList.remove('hidden');
+            remoteDesktopImg.classList.add('hidden');
+            remoteDesktopBadge.classList.add('hidden');
+            remoteDesktopImg.src = ''; // Bersihkan gambar
+            remoteDesktopSocket = null;
+        };
+
+        remoteDesktopSocket.onerror = (error) => {
+            log('🔥 Error pada koneksi Remote Desktop!');
+            console.error("WebSocket Error: ", error);
+            remoteDesktopSocket.close();
+        };
+    }
+
+    function stopRemoteDesktopStream() {
+        if (remoteDesktopSocket) {
+            remoteDesktopSocket.close();
+        }
+    }
+
+    remoteDesktopToggle.addEventListener('click', () => {
+        const command = remoteDesktopSocket ? 'matikan cctv' : 'aktifkan cctv'; // Perintah tetap sama karena backend hanya punya 1 stream
+        sendCmd(command); // Kirim perintah ke backend
+
+        if (remoteDesktopSocket) {
+            stopRemoteDesktopStream();
+        } else {
+            startRemoteDesktopStream();
+        }
+    });
+
+  </script>
+  
+
+</script>
+
+
+  <footer class="max-w-7xl mx-auto px-4 pb-12 text-center text-xs text-white/40">
+    Dibuat dengan ❤️ dalam gaya Bento Jepang. — <span class="text-white/60">Elara</span>
+  </footer>
+
+  <script>
+    // ===== Helpers =====
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+    const socket = typeof io !== 'undefined' ? io() : null;
+
+    const log = (msg) => {
+      const li = document.createElement('li');
+      li.className = 'text-sm text-white/80 flex items-start gap-2';
+      li.innerHTML = `<span class="mt-1 w-1.5 h-1.5 rounded-full bg-white/30"></span><span>${new Date().toLocaleTimeString()} — ${msg}</span>`;
+      $('#logList').prepend(li);
+    };
+    const tgPush = (who, text) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'flex ' + (who === 'me' ? 'justify-end' : 'justify-start');
+      wrap.innerHTML = `
+        <div class="max-w-[80%] px-3 py-2 rounded-xl border text-sm ${who==='me' ? 'bg-sakura-500/20 border-sakura-500/40' : 'bg-white/10 border-white/10'}">
+          <div class="opacity-70 text-xs mb-0.5">${who === 'me' ? 'Saya' : 'Bot'}</div>
+          <div>${text}</div>
+        </div>`;
+      const win = $('#tgWindow');
+      win.appendChild(wrap); win.scrollTop = win.scrollHeight;
+    };
+    const sendCmd = async (command, timeoutMs = 8000) => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const r = await fetch('/api/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command }), signal: ctrl.signal });
+        const j = await r.json().catch(() => ({}));
+        log(`CMD: "${command}" → ${j.status || 'ok'}`);
+        return j;
+      } catch (e) { log('Gagal kirim perintah'); return null; }
+      finally { clearTimeout(t); }
+    };
+
+    const animateNumber = (el, to, dur = 800) => {
+      const from = parseFloat(el.textContent) || 0;
+      const start = performance.now();
+      const step = (now) => {
+        const p = Math.min(1, (now - start) / dur);
+        const val = from + (to - from) * p;
+        el.textContent = Number.isInteger(to) ? Math.round(val) : val.toFixed(2);
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+
+    // ===== Theme Toggle (single source of truth) =====
+    $('#btnTheme').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      log('Theme toggled');
+    });
+
+    // ===== AC =====
+    const acSlider = $('#acSlider');
+    const acTemp = $('#acTemp');
+    const acToggle = $('#acToggle');
+    const acStateText = $('#acStateText');
+
+    let acTimeout;
+    acSlider.addEventListener('input', (e) => {
+      acTemp.textContent = e.target.value;
+      clearTimeout(acTimeout);
+      acTimeout = setTimeout(() => sendCmd(`nyalakan ac ${acSlider.value}`), 500);
+    });
+    acToggle.addEventListener('click', async () => {
+      const next = acStateText.textContent.trim() === 'OFF' ? 'nyalakan ac' : 'matikan ac';
+      await sendCmd(next);
+      acStateText.textContent = next === 'nyalakan ac' ? 'ON' : 'OFF';
+    });
+
+    // ===== Lamp =====
+    const lampToggle = $('#lampToggle');
+    const lampBulb = $('#lampBulb');
+    const lampStateText = $('#lampStateText');
+    lampToggle.addEventListener('click', async () => {
+      const isOn = lampStateText.textContent.trim() === 'ON';
+      const cmd = isOn ? 'matikan lampu kamar' : 'nyalakan lampu kamar';
+      await sendCmd(cmd);
+      lampStateText.textContent = isOn ? 'OFF' : 'ON';
+      lampBulb.style.backgroundColor = isOn ? 'rgba(253,224,71,0.2)' : 'rgba(253,224,71,0.6)';
+    });
+
+    // ===== CCTV Realtime (MJPEG preferred) =====
+    const cctvToggle = $('#cctvToggle');
+    const cctvImg = $('#cctvStream');
+    const cctvCanvas = $('#cctvCanvas');
+    const cctvPlaceholder = $('#cctvPlaceholder');
+    const cctvBadge = $('#cctvBadge');
+    const btnShot = $('#btnShot');
+
+    let cctvActive = false;
+    let jpgTimer = null;
+
+    const startCCTV = (mode = 'mjpeg') => {
+      if (cctvActive) return;
+      cctvActive = true;
+      cctvBadge.classList.remove('hidden');
+      cctvPlaceholder.classList.add('hidden');
+
+      // Try MJPEG stream first
+      if (mode === 'mjpeg') {
+        cctvImg.src = '/cctv/stream.mjpg'; // <-- backend: serve multipart/x-mixed-replace
+        cctvImg.classList.remove('hidden');
+      } else {
+        // JPG polling fallback (cache busting)
+        const poll = () => {
+          cctvImg.src = '/cctv/stream.jpg?t=' + Date.now();
+        };
+        cctvImg.classList.remove('hidden');
+        poll();
+        jpgTimer = setInterval(poll, 200); // ~5 fps
+      }
+    };
+
+    const stopCCTV = () => {
+      cctvActive = false;
+      cctvBadge.classList.add('hidden');
+      cctvImg.classList.add('hidden');
+      cctvPlaceholder.classList.remove('hidden');
+      cctvImg.src = '';
+      if (jpgTimer) { clearInterval(jpgTimer); jpgTimer = null; }
+      sendCmd('matikan cctv');
+    };
+
+    cctvToggle.addEventListener('click', () => {
+      if (cctvActive) {
+        stopCCTV();
+      } else {
+        // Try MJPEG. If it errors, fallback to JPG polling.
+        sendCmd('aktifkan cctv');
+        startCCTV('mjpeg');
+        let failGuard = setTimeout(() => {
+          if (!cctvImg.complete || cctvImg.naturalWidth === 0) {
+            // fallback
+            startCCTV('jpg');
+          }
+          clearTimeout(failGuard);
+        }, 1500);
+      }
+    });
+
+    btnShot.addEventListener('click', () => sendCmd('snapshot cctv'));
+
+    // ===== Quick Actions =====
+    $$('[data-cmd]').forEach(btn => btn.addEventListener('click', () => sendCmd(btn.dataset.cmd)));
+
+    // ===== Telegram UI =====
+    const tgForm = $('#tgForm');
+    const tgInput = $('#tgInput');
+    tgForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const txt = tgInput.value.trim();
+      if (!txt) return;
+      tgPush('me', txt);
+      fetch('/telegram/relay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: txt }) });
+      tgInput.value = '';
+    });
+
+    // ===== Chart: Daily Usage for Current Month =====
+    const chartCtx = document.getElementById('powerChart').getContext('2d');
+    const gradient = chartCtx.createLinearGradient(0, 0, 0, 240);
+    gradient.addColorStop(0, 'rgba(239, 68, 68, 0.5)');
+    gradient.addColorStop(1, 'rgba(239, 68, 68, 0)');
+
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const dayLabels = Array.from({ length: daysInMonth }, (_, i) => `${i + 1}`);
+
+    const powerChart = new Chart(chartCtx, {
+      type: 'line',
+      data: {
+        labels: dayLabels,
+        datasets: [{
+          label: 'kWh',
+          data: Array(daysInMonth).fill(0),
+          fill: true,
+          backgroundColor: gradient,
+          borderColor: '#ef4444',
+          pointRadius: 2,
+          tension: 0.25,
+        }]
+      },
+      options: {
+        responsive: true,
+        animation: { duration: 700 },
+        scales: {
+          y: { beginAtZero: true, title: { display: true, text: 'kWh' } },
+          x: { title: { display: true, text: 'Hari' } }
+        },
+        plugins: {
+          tooltip: { mode: 'index', intersect: false },
+          legend: { display: false }
+        }
+      }
+    });
+
+    const setMonthlySeries = (series = []) => {
+      const s = series.slice(0, daysInMonth);
+      // Smooth animate by interpolating on the fly
+      powerChart.data.datasets[0].data = s;
+      powerChart.update();
+    };
+
+    // ===== Socket realtime (optional) =====
+    if (socket) {
+      socket.on('connect', () => log('Socket connected'));
+      socket.on('disconnect', () => log('Socket disconnected'));
+
+      socket.on('status', (d) => log(`Socket status: ${d.message}`));
+      socket.on('telegram_message', (d) => tgPush(d.who || 'bot', d.text || ''));
+
+      // Realtime daily series update: expect { series: [kWh per day], kwhToday, rupiahToday }
+      socket.on('power_daily', (d) => {
+        if (!d) return;
+        if (Array.isArray(d.series)) setMonthlySeries(d.series);
+        if (typeof d.kwhToday === 'number') animateNumber($('#kwhToday'), d.kwhToday);
+        if (typeof d.rupiahToday === 'number') $('#rupiahToday').textContent = d.rupiahToday.toLocaleString('id-ID');
+        $('#lastUpdate').textContent = new Date().toLocaleString();
+      });
+
+      // Keep old event for compatibility
+      socket.on('power_update', (d) => {
+        if (!d) return;
+        if (d.series) setMonthlySeries(d.series);
+        if (d.kwhToday !== undefined) animateNumber($('#kwhToday'), d.kwhToday);
+        if (d.rupiahToday !== undefined) $('#rupiahToday').textContent = d.rupiahToday.toLocaleString('id-ID');
+        $('#lastUpdate').textContent = new Date().toLocaleString();
+      });
+    }
+
+    // ===== Initial refresh & polling fallback =====
+    const refresh = async () => {
+      try {
+        const r = await fetch('/api/status');
+        const s = await r.json();
+        if (s.ac) { $('#acStateText').textContent = s.ac.on ? 'ON' : 'OFF'; $('#acTemp').textContent = s.ac.temp ?? 24; $('#acSlider').value = s.ac.temp ?? 24; }
+        if (s.lampu) { $('#lampStateText').textContent = s.lampu.on ? 'ON' : 'OFF'; $('#lampBulb').style.backgroundColor = s.lampu.on ? 'rgba(253,224,71,0.6)' : 'rgba(253,224,71,0.2)'; }
+        if (s.tarif) $('#tarifInfo').textContent = `Rp ${s.tarif.toLocaleString('id-ID')}/kWh`;
+        if (typeof s.kwhToday === 'number') animateNumber($('#kwhToday'), s.kwhToday);
+        if (typeof s.rupiahToday === 'number') $('#rupiahToday').textContent = s.rupiahToday.toLocaleString('id-ID');
+        if (Array.isArray(s.logs)) { s.logs.slice(-20).forEach(item => log(item)); }
+      } catch {}
+
+      try {
+        const r2 = await fetch('/api/power/daily'); // expect: { series: [kWh per day] }
+        const j2 = await r2.json();
+        if (Array.isArray(j2.series)) setMonthlySeries(j2.series);
+        $('#lastUpdate').textContent = new Date().toLocaleString();
+      } catch {}
+    };
+    refresh();
+
+    // Poll as fallback if no socket
+    if (!socket) setInterval(refresh, 10000);
+
+    // ===== Clear Logs =====
+    $('#btnClearLog').addEventListener('click', () => $('#logList').innerHTML = '');
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/justgage"></script>
+<script src="https://cdn.jsdelivr.net/npm/raphael"></script>
+
+</body>
+</html>
