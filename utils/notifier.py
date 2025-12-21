@@ -8,7 +8,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("Elara")
 
 # --- Telegram ---
-TELEGRAM_API_KEY = "8375880744:AAEUKOuoZ4bn6kPSsDQRZ1P0YcSb5uqKzEk"
+TELEGRAM_API_KEY = ""
 bot = telebot.TeleBot(TELEGRAM_API_KEY)
 
 AUTHORIZED_USERS = [123456789, 987654321]
@@ -21,7 +21,7 @@ mqtt_client = mqtt.Client()
 
 def kirim_notif_telegram(pesan):
     try:
-        bot.send_message(AUTHORIZED_USERS[0], pesan)  # default kirim ke user pertama
+        bot.send_message(AUTHORIZED_USERS[0], pesan) 
     except Exception as e:
         logger.error(f"Error kirim ke Telegram: {e}")
 
@@ -45,9 +45,9 @@ def on_message(client, userdata, msg):
 
     if topik == "rumah/listrik/arus":
         arus = float(pesan)
-        kirim_notif_telegram(f"⚡ Arus sekarang {arus} A")
+        kirim_notif_telegram(f"Arus sekarang {arus} A")
         if arus > 5.0:
-            kirim_notif_telegram(f"⚠️ Arus tinggi: {arus}A!")
+            kirim_notif_telegram(f"Arus tinggi: {arus}A!")
 
     elif topik == "rumah/listrik/daya":
         daya = float(pesan)
@@ -61,7 +61,7 @@ mqtt_client.connect(MQTT_BROKER, MQTT_PORT, 60)
 # --- Telegram handler contoh ---
 @bot.message_handler(commands=['start'])
 def handle_start(message):
-    bot.reply_to(message, "👋 Halo, sistem Elara sudah aktif!")
+    bot.reply_to(message, "Halo, sistem Elara sudah aktif!")
 
 # --- Main ---
 if __name__ == "__main__":
